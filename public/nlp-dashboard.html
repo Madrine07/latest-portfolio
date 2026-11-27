@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>NLP Feedback Classifier — Capstone Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a26;
+    --border: #2a2a3e;
+    --purple: #7c3aed;
+    --purple-light: #a78bfa;
+    --purple-bright: #c4b5fd;
+    --amber: #f59e0b;
+    --green: #10b981;
+    --red: #ef4444;
+    --blue: #3b82f6;
+    --text: #f1f0ff;
+    --text-muted: #8b8aad;
+    --mono: 'Space Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grain */
+  body::before {
+    content:''; position:fixed; inset:0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 0;
+  }
+
+  /* HEADER */
+  header {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(10,10,15,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: env(safe-area-inset-top, 0px) 2rem 0;
+    display: flex; align-items: center; gap: 1.5rem;
+    height: calc(60px + env(safe-area-inset-top, 0px));
+  }
+  .logo { font-family: var(--mono); font-size: 0.85rem; color: var(--purple-light); }
+  .logo span { color: var(--amber); }
+  nav { display: flex; gap: 0.25rem; margin-left: auto; }
+  nav a {
+    font-size: 0.8rem; color: var(--text-muted); text-decoration: none;
+    padding: 0.35rem 0.75rem; border-radius: 6px; transition: all 0.2s;
+    font-family: var(--mono);
+  }
+  nav a:hover { background: var(--surface2); color: var(--text); }
+
+  /* MAIN LAYOUT */
+  main { position: relative; z-index: 1; padding: 2rem; max-width: 1400px; margin: 0 auto; }
+
+  .section-label {
+    font-family: var(--mono); font-size: 0.7rem; color: var(--purple-light);
+    text-transform: uppercase; letter-spacing: 0.15em; margin-bottom: 0.5rem;
+  }
+  h2 { font-size: 1.6rem; font-weight: 700; margin-bottom: 1.5rem; }
+
+  /* KPI STRIP */
+  .kpi-strip {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem; margin-bottom: 2rem;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px; padding: 1.2rem 1.4rem;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+  .kpi:hover { border-color: var(--purple); transform: translateY(-2px); }
+  .kpi-value { font-family: var(--mono); font-size: 2rem; font-weight: 700; color: var(--purple-light); }
+  .kpi-label { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.25rem; }
+  .kpi-badge { display:inline-block; font-size:0.7rem; padding:0.15rem 0.5rem; border-radius:20px; margin-top:0.5rem; font-family:var(--mono); }
+  .badge-green { background: rgba(16,185,129,0.15); color: var(--green); }
+  .badge-red   { background: rgba(239,68,68,0.15);   color: var(--red); }
+  .badge-amber { background: rgba(245,158,11,0.15);  color: var(--amber); }
+
+  /* GRID LAYOUTS */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem; }
+  .span-2 { grid-column: span 2; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px; padding: 1.5rem;
+    min-width: 0;
+  }
+  .card-title { font-size: 0.9rem; font-weight: 600; margin-bottom: 1rem; color: var(--text-muted); font-family: var(--mono); }
+
+  /* CHART CONTAINERS */
+  .chart-wrap { position: relative; height: 240px; }
+  .chart-wrap-tall { position: relative; height: 300px; }
+
+  /* MODEL TABLE */
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  th {
+    text-align: left; padding: 0.6rem 0.8rem;
+    font-family: var(--mono); font-size: 0.72rem; color: var(--text-muted);
+    border-bottom: 1px solid var(--border); text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  td { padding: 0.7rem 0.8rem; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface2); }
+  .rank-1 { color: var(--amber); font-weight: 700; }
+  .rank-2 { color: var(--purple-light); }
+  .bar-mini {
+    height: 6px; border-radius: 3px; background: var(--border);
+    position: relative; overflow: hidden; margin-top: 4px;
+  }
+  .bar-mini-fill { height: 100%; border-radius: 3px; transition: width 1s ease; }
+
+  /* CLASSIFIER WIDGET */
+  #classifier { margin-bottom: 2rem; }
+  .classifier-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px; padding: 2rem;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; align-items: start;
+  }
+  .classifier-left h3 { font-size: 1.1rem; margin-bottom: 0.5rem; }
+  .classifier-left p { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.2rem; line-height: 1.6; }
+  textarea {
+    width: 100%; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 10px; color: var(--text); font-family: var(--sans);
+    font-size: 0.9rem; padding: 1rem; resize: vertical; min-height: 120px;
+    transition: border-color 0.2s; outline: none;
+  }
+  textarea:focus { border-color: var(--purple); }
+  .example-pills { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+  .pill {
+    font-size: 0.72rem; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 20px; padding: 0.3rem 0.75rem; cursor: pointer; color: var(--text-muted);
+    transition: all 0.2s; font-family: var(--mono);
+  }
+  .pill:hover { border-color: var(--purple); color: var(--purple-light); }
+  .btn-classify {
+    margin-top: 1rem; background: var(--purple); color: #fff;
+    border: none; border-radius: 10px; padding: 0.8rem 1.5rem;
+    font-family: var(--mono); font-size: 0.85rem; cursor: pointer;
+    transition: all 0.2s; width: 100%;
+  }
+  .btn-classify:hover { background: #6d28d9; transform: translateY(-1px); }
+  .btn-classify:active { transform: translateY(0); }
+
+  .result-panel {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 16px; padding: 1.5rem; min-height: 200px;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    text-align: center; transition: all 0.3s;
+  }
+  .result-icon { font-size: 3rem; margin-bottom: 0.75rem; }
+  .result-sentiment { font-family: var(--mono); font-size: 1.4rem; font-weight: 700; }
+  .result-category { font-size: 0.9rem; color: var(--text-muted); margin-top: 0.5rem; }
+  .result-tag {
+    display: inline-block; margin-top: 0.75rem; padding: 0.3rem 0.9rem;
+    border-radius: 20px; font-size: 0.78rem; font-family: var(--mono);
+  }
+  .sent-positive { color: var(--green); }
+  .sent-negative { color: var(--red); }
+  .sent-neutral  { color: var(--amber); }
+  .tag-positive  { background: rgba(16,185,129,0.15); color: var(--green); }
+  .tag-negative  { background: rgba(239,68,68,0.15);  color: var(--red); }
+  .tag-neutral   { background: rgba(245,158,11,0.15); color: var(--amber); }
+  .tag-category  { background: rgba(124,58,237,0.15); color: var(--purple-light); margin-left: 0.5rem; }
+
+  .idle-text { color: var(--text-muted); font-size: 0.9rem; line-height: 1.6; }
+
+  /* SPINNER */
+  .spinner {
+    width: 32px; height: 32px; border: 3px solid var(--border);
+    border-top-color: var(--purple); border-radius: 50%;
+    animation: spin 0.7s linear infinite; margin: auto;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* INSIGHTS SECTION */
+  .insight-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1rem; }
+  .insight-card {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 1.2rem;
+    border-left: 3px solid var(--purple);
+  }
+  .insight-card.amber  { border-left-color: var(--amber); }
+  .insight-card.green  { border-left-color: var(--green); }
+  .insight-card.red    { border-left-color: var(--red); }
+  .insight-title { font-size: 0.8rem; font-family: var(--mono); color: var(--text-muted); margin-bottom: 0.4rem; }
+  .insight-text  { font-size: 0.88rem; line-height: 1.5; }
+
+  /* FOOTER */
+  footer {
+    border-top: 1px solid var(--border); margin-top: 3rem; padding: 1.5rem 2rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
+    font-family: var(--mono); font-size: 0.72rem; color: var(--text-muted);
+    display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;
+    max-width: 1400px; margin-left: auto; margin-right: auto;
+  }
+
+  /* Staggered entry animation */
+  @keyframes fadeUp { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+  .kpi { animation: fadeUp 0.5s ease both; }
+  .kpi:nth-child(1){ animation-delay:0.05s }
+  .kpi:nth-child(2){ animation-delay:0.1s }
+  .kpi:nth-child(3){ animation-delay:0.15s }
+  .kpi:nth-child(4){ animation-delay:0.2s }
+  .kpi:nth-child(5){ animation-delay:0.25s }
+
+  @media (max-width: 900px) {
+    .kpi-strip { grid-template-columns: repeat(2,1fr); }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .classifier-card { grid-template-columns: 1fr; }
+    .insight-grid { grid-template-columns: 1fr; }
+    .span-2 { grid-column: span 1; }
+    nav { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">NLP<span>_</span>FEEDBACK <span>// CAPSTONE</span></div>
+  <nav>
+    <a href="#overview">Overview</a>
+    <a href="#models">Models</a>
+    <a href="#classifier">Classifier</a>
+    <a href="#insights">Insights</a>
+  </nav>
+</header>
+
+<main>
+
+  <!-- KPI STRIP -->
+  <div style="margin-bottom:2rem; margin-top:1.5rem;">
+    <div class="section-label">Dataset · Women’s E-Commerce Clothing Reviews · Kaggle</div>
+    <h2>Customer Feedback Intelligence Dashboard</h2>
+  </div>
+
+  <div class="kpi-strip" id="overview">
+    <div class="kpi">
+      <div class="kpi-value">22,641</div>
+      <div class="kpi-label">Total Reviews Analysed</div>
+      <div class="kpi-badge badge-amber">23K raw → cleaned</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-value">4.18★</div>
+      <div class="kpi-label">Average Rating</div>
+      <div class="kpi-badge badge-green">↑ High satisfaction</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-value">77.1%</div>
+      <div class="kpi-label">Positive Sentiment</div>
+      <div class="kpi-badge badge-green">↑ Strong</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-value">81.9%</div>
+      <div class="kpi-label">Would Recommend</div>
+      <div class="kpi-badge badge-green">↑ Good NPS signal</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-value">97.0%</div>
+      <div class="kpi-label">Best Model F1 (Category)</div>
+      <div class="kpi-badge badge-amber">LightGBM wins</div>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW 1 -->
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">// Category Distribution</div>
+      <div class="chart-wrap"><canvas id="catChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">// Sentiment Breakdown</div>
+      <div class="chart-wrap"><canvas id="sentChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">// Rating Distribution (1–5 Stars)</div>
+      <div class="chart-wrap"><canvas id="ratingChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">// Avg Rating by Department</div>
+      <div class="chart-wrap"><canvas id="deptChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- MODEL COMPARISON -->
+  <div id="models" style="margin-bottom:2rem;">
+    <div class="section-label">Comparative NLP &amp; ML Analysis</div>
+    <h2>Model Performance</h2>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:2rem;">
+    <div class="card">
+      <div class="card-title">// Sentiment Classification · 3-Class (Pos / Neu / Neg)</div>
+      <div class="chart-wrap-tall"><canvas id="sentModelChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">// Complaint Category Classification · 5-Class</div>
+      <div class="chart-wrap-tall"><canvas id="catModelChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">// Sentiment, Full Leaderboard</div>
+      <table id="sent-table">
+        <thead><tr><th>#</th><th>Model</th><th>Accuracy</th><th>F1 (weighted)</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-title">// Category, Full Leaderboard</div>
+      <table id="cat-table">
+        <thead><tr><th>#</th><th>Model</th><th>Accuracy</th><th>F1 (weighted)</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- LIVE CLASSIFIER -->
+  <div id="classifier" style="margin-bottom:2rem; margin-top:1rem;">
+    <div class="section-label">Interactive Demo</div>
+    <h2>Live Review Classifier</h2>
+  </div>
+
+  <div class="classifier-card">
+    <div class="classifier-left">
+      <h3>Classify a Customer Review</h3>
+      <p>Type or paste any product review below. This is a simple keyword-based demo of the idea. The trained models (LightGBM for category, Linear SVM for sentiment) were evaluated offline, and their results are in the charts above.</p>
+      <textarea id="review-input" placeholder="e.g. The sizing ran really small and the fabric felt cheap after one wash…"></textarea>
+      <div class="example-pills">
+        <span class="pill" onclick="useExample(this)">Sizing ran small</span>
+        <span class="pill" onclick="useExample(this)">Fabric quality is poor</span>
+        <span class="pill" onclick="useExample(this)">Love the style, fits perfectly!</span>
+        <span class="pill" onclick="useExample(this)">Way too expensive for what you get</span>
+        <span class="pill" onclick="useExample(this)">Delivery took 3 weeks, terrible</span>
+        <span class="pill" onclick="useExample(this)">Beautiful dress, highly recommend</span>
+      </div>
+      <button class="btn-classify" onclick="classifyReview()">▶ Classify Review</button>
+    </div>
+    <div class="result-panel" id="result-panel">
+      <div class="idle-text">
+        <div style="font-size:2.5rem;margin-bottom:0.75rem;">🔍</div>
+        Enter a review on the left and click <strong>Classify Review</strong> to see a quick keyword-based prediction.
+      </div>
+    </div>
+  </div>
+
+  <!-- INSIGHTS -->
+  <div id="insights" style="margin-bottom:1.5rem; margin-top:1.5rem;">
+    <div class="section-label">Operational Intelligence</div>
+    <h2>Actionable Insights for Management</h2>
+  </div>
+
+  <div class="insight-grid">
+    <div class="insight-card">
+      <div class="insight-title">// Top Complaint Theme</div>
+      <div class="insight-text"><strong>Sizing &amp; Fit</strong> dominates with 79.9% of complaints. Invest in detailed size guides, virtual try-on, and inclusive sizing to reduce returns.</div>
+    </div>
+    <div class="insight-card amber">
+      <div class="insight-title">// At-Risk Department</div>
+      <div class="insight-text"><strong>Trend</strong> department has the lowest avg rating (3.84★). Review product selection, sourcing quality, and customer expectation management for this line.</div>
+    </div>
+    <div class="insight-card green">
+      <div class="insight-title">// Strong Performer</div>
+      <div class="insight-text"><strong>Bottoms &amp; Intimates</strong> lead with 4.27–4.28★ ratings. Study what’s working (fit consistency, fabric quality) and apply lessons across all departments.</div>
+    </div>
+    <div class="insight-card red">
+      <div class="insight-title">// Negative Sentiment Alert</div>
+      <div class="insight-text">10.5% negative reviews; most negative reviews cluster around 1-star ratings (821 reviews). Fast-track resolution flow for 1-star feedback to recover customer loyalty.</div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-title">// NLP Recommendation</div>
+      <div class="insight-text"><strong>LightGBM + TF-IDF</strong> is the optimal deployment model, with 97.0% F1 on category classification. Automates triage of incoming feedback with minimal compute overhead.</div>
+    </div>
+    <div class="insight-card amber">
+      <div class="insight-title">// Recommendation Rate</div>
+      <div class="insight-text">81.9% of customers recommend the products. Leverage this via referral programmes. Target the 18.1% non-recommenders with follow-up surveys to identify root causes.</div>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  <span>Capstone · NLP &amp; ML Comparative Analysis · Women’s E-Commerce Reviews</span>
+  <span>Models: Naive Bayes · Logistic Regression · SVM · Random Forest · XGBoost · LightGBM</span>
+</footer>
+
+<script>
+// DATA
+const STATS = {
+  category_counts: {"Sizing & Fit":18091,"Quality & Material":2701,"General Feedback":807,"Style & Design":738,"Delivery & Shipping":162,"Pricing & Value":128,"Customer Service":14},
+  sentiment_counts: {"Positive":17448,"Neutral":2823,"Negative":2370},
+  rating_counts: {"1":821,"2":1549,"3":2823,"4":4908,"5":12540},
+  dept_avg_rating: {"Bottoms":4.28,"Dresses":4.14,"Intimate":4.27,"Jackets":4.25,"Tops":4.16,"Trend":3.84},
+  model_results: {
+    sentiment: {
+      "Naive Bayes":         {accuracy:0.7847, f1_weighted:0.7083},
+      "Logistic Regression": {accuracy:0.8229, f1_weighted:0.7947},
+      "Linear SVM":          {accuracy:0.8167, f1_weighted:0.8004},
+      "Random Forest":       {accuracy:0.7931, f1_weighted:0.7262},
+      "XGBoost":             {accuracy:0.8132, f1_weighted:0.7828},
+      "LightGBM":            {accuracy:0.8196, f1_weighted:0.7946},
+    },
+    category: {
+      "Naive Bayes":         {accuracy:0.8000, f1_weighted:0.7116},
+      "Logistic Regression": {accuracy:0.8789, f1_weighted:0.8572},
+      "Linear SVM":          {accuracy:0.9185, f1_weighted:0.9121},
+      "Random Forest":       {accuracy:0.8738, f1_weighted:0.8484},
+      "XGBoost":             {accuracy:0.9642, f1_weighted:0.9642},
+      "LightGBM":            {accuracy:0.9702, f1_weighted:0.9699},
+    }
+  }
+};
+
+const PURPLE = '#7c3aed', AMBER = '#f59e0b', GREEN = '#10b981', RED = '#ef4444', BLUE = '#3b82f6';
+const defaults = {
+  responsive: true, maintainAspectRatio: false,
+  plugins: { legend: { labels: { color: '#8b8aad', font: { family: 'Space Mono', size: 11 } } } },
+};
+
+// CATEGORY CHART
+(function() {
+  const labels = Object.keys(STATS.category_counts);
+  const data   = Object.values(STATS.category_counts);
+  new Chart(document.getElementById('catChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{ data, backgroundColor: ['#7c3aed','#9333ea','#a855f7','#c084fc','#ddd6fe','#f59e0b','#fbbf24'], borderRadius: 6 }]
+    },
+    options: { ...defaults, indexAxis:'y', plugins: { legend: { display:false } },
+      scales: {
+        x: { ticks:{color:'#8b8aad', font:{family:'Space Mono',size:10}}, grid:{color:'rgba(255,255,255,0.04)'} },
+        y: { ticks:{color:'#f1f0ff', font:{family:'DM Sans',size:11}}, grid:{display:false} }
+      }
+    }
+  });
+})();
+
+// SENTIMENT DOUGHNUT
+(function() {
+  new Chart(document.getElementById('sentChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Positive','Neutral','Negative'],
+      datasets: [{ data: [17448,2823,2370], backgroundColor: [GREEN,'#f59e0b',RED], borderWidth: 0, hoverOffset: 8 }]
+    },
+    options: {
+      ...defaults,
+      cutout: '68%',
+      plugins: {
+        legend: { position:'bottom', labels:{color:'#8b8aad',font:{family:'Space Mono',size:10}, padding:16} }
+      }
+    }
+  });
+})();
+
+// RATING CHART
+(function() {
+  new Chart(document.getElementById('ratingChart'), {
+    type: 'bar',
+    data: {
+      labels: ['★1','★2','★3','★4','★5'],
+      datasets: [{ data: [821,1549,2823,4908,12540],
+        backgroundColor: [RED,'#f97316',AMBER,'#84cc16',GREEN], borderRadius: 8 }]
+    },
+    options: {
+      ...defaults, plugins:{ legend:{display:false} },
+      scales: {
+        x: { ticks:{color:'#8b8aad',font:{family:'Space Mono'}}, grid:{display:false} },
+        y: { ticks:{color:'#8b8aad',font:{family:'Space Mono',size:10}}, grid:{color:'rgba(255,255,255,0.04)'} }
+      }
+    }
+  });
+})();
+
+// DEPT CHART
+(function() {
+  const depts = Object.keys(STATS.dept_avg_rating);
+  const vals  = Object.values(STATS.dept_avg_rating);
+  new Chart(document.getElementById('deptChart'), {
+    type: 'bar',
+    data: {
+      labels: depts,
+      datasets: [{ data: vals,
+        backgroundColor: vals.map(v => v >= 4.2 ? GREEN : v >= 4.0 ? AMBER : RED),
+        borderRadius: 8 }]
+    },
+    options: {
+      ...defaults, plugins:{legend:{display:false}},
+      scales: {
+        x: { ticks:{color:'#f1f0ff',font:{family:'DM Sans',size:11}}, grid:{display:false} },
+        y: { min:3.5, max:4.5, ticks:{color:'#8b8aad',font:{family:'Space Mono',size:10}}, grid:{color:'rgba(255,255,255,0.04)'} }
+      }
+    }
+  });
+})();
+
+// MODEL CHARTS
+function makeModelChart(canvasId, taskData) {
+  const models = Object.keys(taskData);
+  const accs   = models.map(m => taskData[m].accuracy);
+  const f1s    = models.map(m => taskData[m].f1_weighted);
+  new Chart(document.getElementById(canvasId), {
+    type: 'bar',
+    data: {
+      labels: models,
+      datasets: [
+        { label:'Accuracy', data: accs, backgroundColor: 'rgba(124,58,237,0.7)', borderRadius:4 },
+        { label:'F1 (weighted)', data: f1s, backgroundColor: 'rgba(245,158,11,0.7)', borderRadius:4 },
+      ]
+    },
+    options: {
+      ...defaults, barPercentage:0.65,
+      scales: {
+        x: { ticks:{color:'#8b8aad',font:{family:'Space Mono',size:9},maxRotation:20}, grid:{display:false} },
+        y: { min:0.6, max:1.0, ticks:{color:'#8b8aad',font:{family:'Space Mono',size:9}}, grid:{color:'rgba(255,255,255,0.05)'} }
+      },
+      plugins:{ legend:{ position:'top', labels:{color:'#8b8aad',font:{family:'Space Mono',size:10}} } }
+    }
+  });
+}
+makeModelChart('sentModelChart', STATS.model_results.sentiment);
+makeModelChart('catModelChart',  STATS.model_results.category);
+
+// LEADERBOARD TABLES
+function buildTable(tbodyId, data) {
+  const tbody = document.querySelector('#' + tbodyId + ' tbody');
+  const sorted = Object.entries(data).sort((a,b) => b[1].f1_weighted - a[1].f1_weighted);
+  const max_f1 = sorted[0][1].f1_weighted;
+  sorted.forEach(([name, scores], i) => {
+    const pct = (scores.f1_weighted / max_f1 * 100).toFixed(1);
+    const rankClass = i===0 ? 'rank-1' : i===1 ? 'rank-2' : '';
+    tbody.innerHTML += `
+      <tr>
+        <td class="${rankClass}">${i===0?'🥇':i===1?'🥈':i===2?'🥉':i+1}</td>
+        <td class="${rankClass}">${name}</td>
+        <td>${(scores.accuracy*100).toFixed(1)}%</td>
+        <td>
+          <div>${(scores.f1_weighted*100).toFixed(1)}%</div>
+          <div class="bar-mini"><div class="bar-mini-fill" style="width:${pct}%;background:${i===0?AMBER:PURPLE}"></div></div>
+        </td>
+      </tr>`;
+  });
+}
+buildTable('sent-table', STATS.model_results.sentiment);
+buildTable('cat-table',  STATS.model_results.category);
+
+// LIVE CLASSIFIER (rule-based front-end demo)
+const CATEGORY_RULES = {
+  'Sizing & Fit': /size|fit|small|large|big|tight|loose|narrow|wide|petite|plus|length|short|long|hem|waist|chest|shoulder/i,
+  'Quality & Material': /quality|fabric|material|cheap|thin|thick|pill|shrink|wash|color|fade|stitch|seam|thread|durable|flimsy/i,
+  'Delivery & Shipping': /ship|deliver|arriv|late|fast|slow|packag|box|return|refund|exchang/i,
+  'Customer Service': /service|staff|return|refund|help|support|rude|friendly|response|contact|customer/i,
+  'Pricing & Value': /price|cost|worth|expensive|cheap|value|deal|discount|afford|overpriced/i,
+  'Style & Design': /style|design|cute|beautiful|ugly|pattern|print|color|look|fashion|trendy|classic/i,
+};
+const POSITIVE_WORDS = /love|perfect|great|amazing|excellent|beautiful|wonderful|fantastic|best|happy|pleased|recommend|adore|gorgeous|flattering|comfortable|comfy|nice/i;
+const NEGATIVE_WORDS = /hate|terrible|awful|horrible|poor|bad|worst|disappointing|cheap|ugly|small|large|tight|loose|return|refund|broken|ripped|faded|shrunk/i;
+
+function classifyLocally(text) {
+  let category = 'General Feedback';
+  for (const [cat, re] of Object.entries(CATEGORY_RULES)) {
+    if (re.test(text)) { category = cat; break; }
+  }
+  const posScore = (text.match(POSITIVE_WORDS) || []).length;
+  const negScore = (text.match(NEGATIVE_WORDS) || []).length;
+  let sentiment = 'Neutral';
+  if (posScore > negScore) sentiment = 'Positive';
+  else if (negScore > posScore) sentiment = 'Negative';
+  return { sentiment, category };
+}
+
+function useExample(el) {
+  document.getElementById('review-input').value = el.textContent;
+}
+
+function classifyReview() {
+  const text = document.getElementById('review-input').value.trim();
+  if (!text) return;
+  const panel = document.getElementById('result-panel');
+  panel.innerHTML = '<div class="spinner"></div>';
+
+  setTimeout(() => {
+    const { sentiment, category } = classifyLocally(text);
+    const icons = { Positive:'😊', Negative:'😞', Neutral:'😐' };
+    const sentClass = 'sent-' + sentiment.toLowerCase();
+    const tagClass  = 'tag-'  + sentiment.toLowerCase();
+    panel.innerHTML = `
+      <div class="result-icon">${icons[sentiment]}</div>
+      <div class="result-sentiment ${sentClass}">${sentiment}</div>
+      <div class="result-category">Complaint Category:</div>
+      <div style="font-size:1.1rem;font-weight:600;margin-top:0.25rem;color:var(--purple-light)">${category}</div>
+      <div style="margin-top:1rem;">
+        <span class="result-tag ${tagClass}">${sentiment}</span>
+        <span class="result-tag tag-category">${category}</span>
+      </div>
+      <div style="font-size:0.75rem;color:var(--text-muted);margin-top:1.2rem;font-family:var(--mono)">
+        Keyword rules demo (not the trained models)
+      </div>
+    `;
+  }, 600);
+}
+</script>
+</body>
+</html>
