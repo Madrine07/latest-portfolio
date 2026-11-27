@@ -25,12 +25,12 @@ const projects = [
   { title: "Dina Apartments", tag: "Client website", img: dina,
     text: "A website for a serviced apartment business where guests can explore the units, make bookings and send feedback, with an admin side to manage it all.",
     tech: ["React", "Flask", "Python"], links: [["Live site", "https://dina-apartments.com/"]] },
-  { title: "Club OS", tag: "Full-stack", stat: ["Mobile-first", "Works offline"],
-    text: "Club OS, where OS stands for operating system, is one calm place for a club to run its year: events and attendance, dues and pledges, projects and reports. Any club can take it on.",
-    tech: ["JavaScript", "Firebase", "PWA"], links: [] },
-  { title: "SACCO OS", tag: "Full-stack",  stat: ["Operating system", "For SACCOs"],
-    text: "SACCO OS follows the same idea for savings and credit cooperatives. OS stands for operating system: one place to run the day-to-day of a SACCO.",
-    tech: ["JavaScript", "Firebase", "PWA"], links: [] },
+  { title: "Club OS", tag: "Full-stack", stat: ["Admin panel", "Mobile app"],
+    text: "Club OS, where OS stands for operating system, is a planning app for running a club's activities. It has a Laravel and Filament admin backend, a Flutter mobile app and a PostgreSQL database. Any club can take it on.",
+    tech: ["Laravel", "Filament", "Flutter", "PostgreSQL"], links: [] },
+  { title: "SACCO OS", tag: "Full-stack", stat: ["Admin dashboard", "Mobile app"],
+    text: "A management system for a SACCO (savings and credit cooperative), where OS stands for operating system. It has a Laravel and Filament admin dashboard, a Flutter app and a PostgreSQL database.",
+    tech: ["Laravel", "Filament", "Flutter", "PostgreSQL", "Docker"], links: [] },
 ];
 
 const more = [
